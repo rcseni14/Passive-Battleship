@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Passive Voice & Colors Battleship</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .grid-cell {
+            aspect-ratio: 1 / 1;
+            transition: all 0.2s ease;
+        }
+        .label-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #93c5fd;
+            font-size: 0.8rem;
+            height: 100%;
+        }
+        /* High Contrast Grid Colors */
+        .empty-cell { 
+            background-color: #1e40af; /* Deep Blue Ocean */
+            border: 1px solid #3b82f6;
+        }
+        .empty-cell:hover {
+            background-color: #2563eb;
+        }
+        .targeting { 
+            background-color: #fbbf24 !important; /* Vivid Amber */
+            border: 2px solid #ffffff !important;
+            transform: scale(0.95);
+        } 
+        .hit { 
+            background-color: #ff0000 !important; /* Bright Pure Red */
+            position: relative; 
+            border: 1px solid #7f1d1d; 
+        }
+        .miss { 
+            background-color: #ffffff !important; /* Pure White for Miss */
+            opacity: 0.6;
+            border: 1px solid #94a3b8;
+        }
+        .sunk { 
+            background-color: #000000 !important; /* Pure Black for Sunk */
+            position: relative; 
+            border: 1px solid #ffffff; 
+        }
+        
+        .hit::after {
+            content: '💥';
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        
+        .sunk::after {
+            content: '💀';
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .ship-indicator {
+            display: inline-flex;
+            gap: 2px;
+        }
+        .ship-block {
+            width: 14px;
+            height: 14px;
+            border-radius: 2px;
+            border: 1px solid #e2e8f0;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans">
+
+    <div id="app" class="max-w-4xl mx-auto p-4 lg:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-blue-900 mb-2 tracking-tight italic uppercase">Operation: Passive Strike</h1>
+            <div class="h-1 w-24 bg-red-600 mx-auto rounded-full"></div>
+        </header>
+
+        <div class="flex justify-center mb-6">
+            <div class="bg-white p-5 rounded-2xl shadow-md border-t-8 border-blue-600 w-full max-w-md">
+                <p class="text-xs uppercase text-slate-400 font-black mb-4 text-center tracking-widest">Satellite Reconnaissance</p>
+                <div id="fleet-legend" class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 mb-5"></div>
+                <div class="grid grid-cols-4 gap-2 text-[10px] font-black uppercase pt-4 border-t border-slate-100">
+                    <div class="flex flex-col items-center gap-1"><div class="w-5 h-5 bg-blue-700 border border-blue-400 rounded"></div>Ocean</div>
+                    <div class="flex flex-col items-center gap-1"><div class="w-5 h-5 bg-red-600 rounded"></div>Hit</div>
+                    <div class="flex flex-col items-center gap-1"><div class="w-5 h-5 bg-white border border-slate-300 rounded"></div>Miss</div>
+                    <div class="flex flex-col items-center gap-1"><div class="w-5 h-5 bg-black rounded"></div>Sunk</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-8 items-start">
+            <div class="bg-slate-900 p-6 rounded-3xl shadow-2xl border-4 border-slate-800">
+                <div id="grid-wrapper" class="grid grid-cols-9 gap-1 bg-slate-950 p-2 rounded-xl">
+                    <div class="label-cell"></div>
+                    <div class="label-cell">A</div>
+                    <div class="label-cell">B</div>
+                    <div class="label-cell">C</div>
+                    <div class="label-cell">D</div>
+                    <div class="label-cell">E</div>
+                    <div class="label-cell">F</div>
+                    <div class="label-cell">G</div>
+                    <div class="label-cell">H</div>
+                    <div id="grid-content" class="contents"></div>
+                </div>
+            </div>
+
+            <div id="interaction-panel" class="bg-white p-8 rounded-3xl shadow-xl border border-slate-200 min-h-[480px] flex flex-col justify-center text-center">
+                <div id="start-screen">
+                    <div class="flex justify-center mb-4">
+                        <span class="bg-red-100 text-red-600 text-xs font-black px-3 py-1 rounded-full uppercase tracking-tighter">Classified</span>
+                    </div>
+                    <h2 class="text-3xl font-black text-slate-900 mb-4">Tactical Briefing</h2>
+                    <div class="text-slate-500 mb-8 space-y-4 text-left border-l-4 border-blue-500 pl-4">
+                        <p class="text-sm font-medium italic">"Commander, the 8x8 grid contains 64 unique sector logs. You must convert every active transmission into a Passive Authorization code to strike."</p>
+                        <ul class="text-xs space-y-2 font-bold uppercase tracking-tight text-slate-600">
+                            <li>• Cover all tenses: Present, Past, Future, and Continuous.</li>
+                            <li>• Handle Modal assets: Can, Must, Should, and May.</li>
+                            <li>• Including the agent <span class="text-blue-600">(by ...)</span> is optional.</li>
+                            <li>• No mission repeats. Every tile is unique.</li>
+                        </ul>
+                    </div>
+                    <button onclick="initGame()" class="bg-blue-600 hover:bg-blue-700 text-white font-black py-4 px-10 rounded-2xl shadow-xl transition-all active:scale-95 transform hover:-translate-y-1 w-full">
+                        INITIALIZE COMBAT SYSTEM
+                    </button>
+                </div>
+
+                <div id="question-screen" class="hidden">
+                    <div id="coordinate-display" class="inline-block bg-amber-500 text-white text-xs px-4 py-1.5 rounded-full mb-6 font-black uppercase tracking-widest shadow-lg animate-pulse"></div>
+                    <div class="mb-6">
+                        <p class="text-slate-400 text-xs font-bold uppercase mb-2 tracking-widest">Incoming Active Intel:</p>
+                        <h3 id="question-text" class="text-2xl font-bold text-slate-800 leading-tight mb-4 px-4 font-mono"></h3>
+                    </div>
+                    
+                    <div class="space-y-5 text-left">
+                        <label class="block text-xs font-black text-slate-400 uppercase tracking-widest">Passive Authorization Code:</label>
+                        <input type="text" id="user-writing" autocomplete="off" class="w-full p-5 rounded-2xl border-2 border-slate-100 focus:border-blue-500 focus:bg-blue-50 outline-none transition-all text-slate-800 font-medium text-lg placeholder:text-slate-300" placeholder="Type passive form here...">
+                        <button onclick="checkWriting()" class="w-full bg-red-600 hover:bg-red-700 text-white font-black py-4 rounded-2xl transition-all active:scale-95 shadow-xl">
+                            CONFIRM TARGET COORDINATES
+                        </button>
+                    </div>
+                </div>
+
+                <div id="feedback-screen" class="hidden">
+                    <div id="feedback-icon" class="text-7xl mb-6"></div>
+                    <h3 id="feedback-title" class="text-3xl font-black mb-3 italic"></h3>
+                    <p id="feedback-text" class="text-slate-500 text-lg mb-6 px-6"></p>
+                    <div id="correct-answer-display" class="hidden mb-8 p-5 bg-slate-900 rounded-2xl text-sm text-slate-100 text-left border-l-8 border-amber-500">
+                        <p class="font-black uppercase text-[10px] mb-2 opacity-60 text-amber-500 tracking-widest">Correction Protocol:</p>
+                        <div id="correct-answer-variants" class="space-y-1 font-mono text-base"></div>
+                    </div>
+                    <button onclick="closeFeedback()" class="bg-slate-900 hover:bg-black text-white font-black py-3 px-10 rounded-xl transition-all w-full">
+                        RETURN TO SONAR
+                    </button>
+                </div>
+
+                <div id="win-screen" class="hidden">
+                    <div class="text-7xl mb-4">🎖️</div>
+                    <h2 class="text-4xl font-black text-emerald-600 mb-4 tracking-tighter">VICTORY SECURED</h2>
+                    <p class="text-slate-500 mb-8 text-lg">The sea is clear. All 64 sectors scanned and secured. Excellent work, Commander.</p>
+                    <button onclick="location.reload()" class="bg-blue-600 text-white py-4 px-10 rounded-2xl font-black shadow-lg hover:bg-blue-700 transition-colors">RE-ENLIST FOR NEXT SORTIE</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const GRID_SIZE = 8;
+        const SHIP_SIZES = [4, 3, 3, 2, 2, 1];
+        let ships = [];
+        let hits = 0;
+        let totalHitsPossible = SHIP_SIZES.reduce((a, b) => a + b, 0);
+        let currentTargetCell = null;
+        let currentQuestion = null;
+        let gridQuestions = {}; 
+
+        const questionBank = [
+            // PRESENT SIMPLE (6)
+            { q: "The company makes the cars in Germany.", a: "The cars are made in Germany.", agent: "by the company" },
+            { q: "Ancient trees protect the village from wind.", a: "The village is protected from wind.", agent: "by ancient trees" },
+            { q: "Tourists visit the museum every morning.", a: "The museum is visited every morning.", agent: "by tourists" },
+            { q: "Farmers grow coffee in Brazil.", a: "Coffee is grown in Brazil.", agent: "by farmers" },
+            { q: "The chef prepares the salad with olive oil.", a: "The salad is prepared with olive oil.", agent: "by the chef" },
+            { q: "My sister cleans the room daily.", a: "The room is cleaned daily.", agent: "by my sister" },
+            // PRESENT CONTINUOUS (6)
+            { q: "The mechanic is fixing my bike right now.", a: "My bike is being fixed right now.", agent: "by the mechanic" },
+            { q: "Architects are designing the new library.", a: "The new library is being designed.", agent: "by architects" },
+            { q: "The storm is destroying the small huts.", a: "The small huts are being destroyed.", agent: "by the storm" },
+            { q: "Someone is following us.", a: "We are being followed.", agent: "" },
+            { q: "The baker is making fresh bread.", a: "Fresh bread is being made.", agent: "by the baker" },
+            { q: "The waiter is serving the drinks.", a: "The drinks are being served.", agent: "by the waiter" },
+            // PRESENT PERFECT (6)
+            { q: "The government has built a new school.", a: "A new school has been built.", agent: "by the government" },
+            { q: "The author has written a famous novel.", a: "A famous novel has been written.", agent: "by the author" },
+            { q: "The cleaners have emptied the bins.", a: "The bins have been emptied.", agent: "by the cleaners" },
+            { q: "The jury has reached a final decision.", a: "A final decision has been reached.", agent: "by the jury" },
+            { q: "The team has finished the project early.", a: "The project has been finished early.", agent: "by the team" },
+            { q: "NASA has discovered a liquid lake on Mars.", a: "A liquid lake has been discovered on Mars.", agent: "by NASA" },
+            // PAST SIMPLE (6)
+            { q: "Fire destroyed the old theatre in 1920.", a: "The old theatre was destroyed in 1920.", agent: "by fire" },
+            { q: "The police arrested the thief yesterday.", a: "The thief was arrested yesterday.", agent: "by the police" },
+            { q: "Shakespeare wrote 'Hamlet' in the 17th century.", a: "'Hamlet' was written by Shakespeare.", agent: "" },
+            { q: "Someone stole my car last night.", a: "My car was stolen last night.", agent: "" },
+            { q: "The wind blew down the fence.", a: "The fence was blown down.", agent: "by the wind" },
+            { q: "The hunter caught the wolf.", a: "The wolf was caught.", agent: "by the hunter" },
+            // PAST CONTINUOUS (6)
+            { q: "The artist was painting the portrait.", a: "The portrait was being painted.", agent: "by the artist" },
+            { q: "They were repairing the bridge at midnight.", a: "The bridge was being repaired at midnight.", agent: "" },
+            { q: "The crowd was watching the fireworks.", a: "The fireworks were being watched.", agent: "by the crowd" },
+            { q: "The guide was explaining the ruins.", a: "The ruins were being explained.", agent: "by the guide" },
+            { q: "The cat was chasing the mouse.", a: "The mouse was being chased.", agent: "by the cat" },
+            { q: "Students were reading the textbooks.", a: "The textbooks were being read.", agent: "by students" },
+            // PAST PERFECT (4)
+            { q: "The chef had cooked the meal before we arrived.", a: "The meal had been cooked before we arrived.", agent: "by the chef" },
+            { q: "They had locked the doors before leaving.", a: "The doors had been locked before leaving.", agent: "" },
+            { q: "The company had sold the assets last year.", a: "The assets had been sold last year.", agent: "by the company" },
+            { q: "The heavy rain had flooded the basement.", a: "The basement had been flooded.", agent: "by the heavy rain" },
+            // FUTURE SIMPLE (6)
+            { q: "The council will approve the plans next week.", a: "The plans will be approved next week.", agent: "by the council" },
+            { q: "The manager will sign the contract soon.", a: "The contract will be signed soon.", agent: "by the manager" },
+            { q: "Robots will build the houses of the future.", a: "The houses of the future will be built by robots.", agent: "" },
+            { q: "The delivery man will bring the pizza.", a: "The pizza will be brought.", agent: "by the delivery man" },
+            { q: "The sun will dry the clothes.", a: "The clothes will be dried.", agent: "by the sun" },
+            { q: "The company will launch a new app.", a: "A new app will be launched.", agent: "by the company" },
+            // BE GOING TO (4)
+            { q: "They are going to renovate the hotel.", a: "The hotel is going to be renovated.", agent: "" },
+            { q: "The doctor is going to examine the patient.", a: "The patient is going to be examined.", agent: "by the doctor" },
+            { q: "We are going to organize a charity event.", a: "A charity event is going to be organized.", agent: "" },
+            { q: "The storm is going to cancel the flight.", a: "The flight is going to be cancelled.", agent: "by the storm" },
+            // MODALS: CAN/COULD (4)
+            { q: "The technician can fix the computer.", a: "The computer can be fixed.", agent: "by the technician" },
+            { q: "Everyone can hear the music.", a: "The music can be heard.", agent: "" },
+            { q: "Children could see the ocean from the window.", a: "The ocean could be seen from the window.", agent: "by children" },
+            { q: "Small dogs can carry these bags.", a: "These bags can be carried.", agent: "by small dogs" },
+            // MODALS: MUST (4)
+            { q: "You must keep the evidence safe.", a: "The evidence must be kept safe.", agent: "" },
+            { q: "Drivers must obey the speed limit.", a: "The speed limit must be obeyed.", agent: "by drivers" },
+            { q: "Students must wear uniforms.", a: "Uniforms must be worn.", agent: "by students" },
+            { q: "We must finish the work tonight.", a: "The work must be finished tonight.", agent: "" },
+            // MODALS: SHOULD (4)
+            { q: "The boss should hire more staff.", a: "More staff should be hired.", agent: "by the boss" },
+            { q: "People should recycle plastic bottles.", a: "Plastic bottles should be recycled.", agent: "" },
+            { q: "The government should lower the taxes.", a: "The taxes should be lowered.", agent: "by the government" },
+            { q: "You should brush your teeth daily.", a: "Teeth should be brushed daily.", agent: "" },
+            // MODALS: MAY/MIGHT (4)
+            { q: "The judge may release the prisoner.", a: "The prisoner may be released.", agent: "by the judge" },
+            { q: "The committee may postpone the meeting.", a: "The meeting may be postponed.", agent: "by the committee" },
+            { q: "The wind might damage the antenna.", a: "The antenna might be damaged.", agent: "by the wind" },
+            { q: "The team might lose the match.", a: "The match might be lost.", agent: "by the team" },
+            // EXTRA MIX (4)
+            { q: "The assistant organizes the files every day.", a: "The files are organized every day.", agent: "by the assistant" },
+            { q: "The earthquake destroyed the bridge.", a: "The bridge was destroyed.", agent: "by the earthquake" },
+            { q: "People will forget this mistake.", a: "This mistake will be forgotten.", agent: "" },
+            { q: "The lion was hunting the zebra.", a: "The zebra was being hunted.", agent: "by the lion" }
+        ];
+
+        function getLevenshteinDistance(s1, s2) {
+            const m = s1.length, n = s2.length;
+            const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+            for (let i = 0; i <= m; i++) dp[i][0] = i;
+            for (let j = 0; j <= n; j++) dp[0][j] = j;
+            for (let i = 1; i <= m; i++) {
+                for (let j = 1; j <= n; j++) {
+                    const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
+                    dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+                }
+            }
+            return dp[m][n];
+        }
+
+        function initGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            const gridContent = document.getElementById('grid-content');
+            gridContent.innerHTML = '';
+            ships = [];
+            hits = 0;
+            gridQuestions = {};
+            
+            // Shuffle the 64 unique questions so they map to random grid tiles
+            const shuffledBank = [...questionBank].sort(() => Math.random() - 0.5);
+            let qIdx = 0;
+
+            let gridState = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(null));
+            
+            SHIP_SIZES.forEach((size, index) => {
+                let placed = false;
+                while (!placed) {
+                    const isHorizontal = Math.random() < 0.5;
+                    const r = Math.floor(Math.random() * (isHorizontal ? GRID_SIZE : GRID_SIZE - size + 1));
+                    const c = Math.floor(Math.random() * (isHorizontal ? GRID_SIZE - size + 1 : GRID_SIZE));
+                    let canPlace = true;
+                    for (let i = 0; i < size; i++) {
+                        if (gridState[isHorizontal ? r : r + i][isHorizontal ? c + i : c] !== null) {
+                            canPlace = false;
+                            break;
+                        }
+                    }
+                    if (canPlace) {
+                        const shipCoords = [];
+                        for (let i = 0; i < size; i++) {
+                            const row = isHorizontal ? r : r + i;
+                            const col = isHorizontal ? c + i : c;
+                            gridState[row][col] = index;
+                            shipCoords.push({ r: row, c: col, hit: false });
+                        }
+                        ships.push({ id: index, size, coords: shipCoords, sunk: false });
+                        placed = true;
+                    }
+                }
+            });
+
+            for(let r=0; r<GRID_SIZE; r++) {
+                const label = document.createElement('div');
+                label.className = 'label-cell';
+                label.innerText = (r + 1);
+                gridContent.appendChild(label);
+                
+                for(let c=0; c<GRID_SIZE; c++) {
+                    const cell = document.createElement('button');
+                    cell.className = 'grid-cell w-full empty-cell rounded-sm';
+                    cell.id = `cell-${r}-${c}`;
+                    cell.onclick = () => handleCellClick(r, c);
+                    gridContent.appendChild(cell);
+                    
+                    // Assign a unique question to every tile
+                    gridQuestions[`${r}-${c}`] = shuffledBank[qIdx];
+                    qIdx++;
+                }
+            }
+            renderFleetLegend();
+            showWaitingState();
+        }
+
+        function renderFleetLegend() {
+            const legend = document.getElementById('fleet-legend');
+            legend.innerHTML = '';
+            ships.forEach(ship => {
+                const row = document.createElement('div');
+                row.className = "flex items-center justify-between text-[11px] py-1";
+                const label = document.createElement('span');
+                label.innerText = `UNIT ${ship.id + 1}: `;
+                label.className = "text-slate-400 font-black tracking-tighter";
+                const container = document.createElement('div');
+                container.className = "ship-indicator";
+                ship.coords.forEach(coord => {
+                    const block = document.createElement('div');
+                    block.className = `ship-block ${ship.sunk ? 'bg-black' : (coord.hit ? 'bg-red-600' : 'bg-slate-100')}`;
+                    container.appendChild(block);
+                });
+                row.appendChild(label);
+                row.appendChild(container);
+                legend.appendChild(row);
+            });
+        }
+
+        function showWaitingState() {
+            document.getElementById('question-screen').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+            document.getElementById('start-screen').querySelector('h2').innerText = "SONAR ACTIVE";
+            document.getElementById('start-screen').querySelector('p').innerText = "Commander, waiting for coordinate selection. Ping the grid to locate enemy hulls.";
+            document.getElementById('start-screen').querySelector('button').classList.add('hidden');
+        }
+
+        function handleCellClick(r, c) {
+            if(document.getElementById(`cell-${r}-${c}`).disabled) return;
+            if (currentTargetCell) {
+                const prevCell = document.getElementById(`cell-${currentTargetCell.r}-${currentTargetCell.c}`);
+                if (prevCell && !prevCell.disabled) {
+                    prevCell.classList.remove('targeting');
+                }
+            }
+            currentTargetCell = {r, c};
+            document.getElementById(`cell-${r}-${c}`).classList.add('targeting');
+            document.getElementById('start-screen').classList.add('hidden');
+            loadWritingTask(r, c);
+        }
+
+        function loadWritingTask(r, c) {
+            currentQuestion = gridQuestions[`${r}-${c}`];
+            const questionText = document.getElementById('question-text');
+            const coordDisplay = document.getElementById('coordinate-display');
+            const input = document.getElementById('user-writing');
+            input.value = '';
+            coordDisplay.innerText = `TARGET: ${String.fromCharCode(65 + c)}${r + 1}`;
+            questionText.innerText = `"${currentQuestion.q}"`;
+            document.getElementById('question-screen').classList.remove('hidden');
+            input.focus();
+            input.onkeypress = (e) => { if(e.key === 'Enter') checkWriting(); };
+        }
+
+        function checkWriting() {
+            const userInput = document.getElementById('user-writing').value.trim().toLowerCase().replace(/[.,!]$/, "");
+            const standardCorrect = currentQuestion.a.toLowerCase().replace(/[.,!]$/, "");
+            const agent = currentQuestion.agent ? currentQuestion.agent.toLowerCase() : "";
+            const variantWithAgentEnd = agent ? `${standardCorrect} ${agent}` : standardCorrect;
+            
+            const distStandard = getLevenshteinDistance(userInput, standardCorrect);
+            const distAgent = getLevenshteinDistance(userInput, variantWithAgentEnd);
+            
+            const threshold = Math.max(1, Math.floor(standardCorrect.length * 0.12));
+            const isCorrect = (distStandard <= threshold) || (distAgent <= threshold);
+            
+            const {r, c} = currentTargetCell;
+            const cell = document.getElementById(`cell-${r}-${c}`);
+            cell.classList.remove('targeting');
+            cell.classList.remove('empty-cell');
+            
+            let hitShip = null;
+            ships.forEach(s => {
+                const coord = s.coords.find(co => co.r === r && co.c === c);
+                if (coord) {
+                    hitShip = s;
+                    if (isCorrect) coord.hit = true;
+                }
+            });
+
+            if(isCorrect) {
+                if(hitShip) {
+                    cell.classList.add('hit');
+                    hits++;
+                    if (hitShip.coords.every(co => co.hit)) {
+                        hitShip.sunk = true;
+                        hitShip.coords.forEach(co => {
+                            const cEl = document.getElementById(`cell-${co.r}-${co.c}`);
+                            if (cEl) {
+                                cEl.classList.remove('hit');
+                                cEl.classList.add('sunk');
+                            }
+                        });
+                        showFeedback("VESSEL DESTROYED!", "DIRECT HIT! The target is slipping beneath the waves.", "🎯", true);
+                    } else {
+                        showFeedback("HULL PENETRATED!", "BULLSEYE! Multiple secondary explosions confirmed.", "🔥", true);
+                    }
+                } else {
+                    cell.classList.add('miss');
+                    showFeedback("NO TARGET DETECTED", "The code was correct, but we only hit open water.", "💧", false);
+                }
+                cell.disabled = true;
+            } else {
+                showFeedback("STRIKE ABORTED!", "Authorization failed. Syntax error in passive command string.", "⚠️", false, true);
+            }
+            renderFleetLegend();
+        }
+
+        function showFeedback(title, text, icon, hit, showCorrect = false) {
+            document.getElementById('question-screen').classList.add('hidden');
+            const screen = document.getElementById('feedback-screen');
+            screen.classList.remove('hidden');
+            document.getElementById('feedback-title').innerText = title;
+            document.getElementById('feedback-title').className = hit ? "text-3xl font-black mb-3 text-red-600 italic" : "text-3xl font-black mb-3 text-slate-900 italic";
+            document.getElementById('feedback-text').innerText = text;
+            document.getElementById('feedback-icon').innerText = icon;
+            
+            const correctDisplay = document.getElementById('correct-answer-display');
+            const variantContainer = document.getElementById('correct-answer-variants');
+            
+            if (showCorrect) {
+                correctDisplay.classList.remove('hidden');
+                let variantsHTML = `<div class="text-amber-400">> ${currentQuestion.a}</div>`;
+                if(currentQuestion.agent) {
+                    variantsHTML += `<div class="text-slate-400 italic mt-2">> ${currentQuestion.a.replace(/[.,!]$/, "")} ${currentQuestion.agent}.</div>`;
+                }
+                variantContainer.innerHTML = variantsHTML;
+            } else {
+                correctDisplay.classList.add('hidden');
+            }
+        }
+
+        function closeFeedback() {
+            document.getElementById('feedback-screen').classList.add('hidden');
+            if(hits >= totalHitsPossible) {
+                document.getElementById('win-screen').classList.remove('hidden');
+            } else {
+                showWaitingState();
+            }
+        }
+    </script>
+</body>
+</html>
